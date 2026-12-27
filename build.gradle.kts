@@ -1,5 +1,20 @@
 import org.gradle.api.artifacts.ProjectDependency
 
+buildscript {
+    dependencies {
+        constraints {
+            // AGP's transitive build-tool dependencies; remove each floor when AGP supplies its fix.
+            add("classpath", "com.google.guava:guava:33.7.2-jre") { because("GHSA-xxph-c9ww-hj94") }
+            add("classpath", "org.apache.commons:commons-lang3:3.18.0") { because("GHSA-j288-q9x7-2f5v") }
+            add("classpath", "org.bitbucket.b_c:jose4j:0.9.6") { because("GHSA-3677-xxcr-wjqv") }
+            add("classpath", "org.bouncycastle:bcpkix-jdk18on:1.86") { because("GHSA-wg6q-6289-32hp") }
+            add("classpath", "org.bouncycastle:bcprov-jdk18on:1.86") { because("GHSA-9pwp-9qqc-pr26") }
+            add("classpath", "org.bouncycastle:bcutil-jdk18on:1.86") { because("Match the Bouncy Castle provider") }
+            add("classpath", "org.jdom:jdom2:2.0.6.1") { because("GHSA-2363-cqg2-863c") }
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
@@ -12,6 +27,22 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.ktlint) apply false
+}
+
+// Health Connect, Truth and the Hilt/Room processors bring Guava on separate classpaths.
+val guava = libs.versions.guava.get()
+subprojects {
+    configurations.matching {
+        when (it.name) {
+            "implementation", "testImplementation", "androidTestImplementation" -> true
+            else -> it.name.startsWith("ksp") && it.isCanBeDeclared && !it.name.endsWith("Classpath")
+        }
+    }.all {
+        val variant = if (name == "testImplementation" || name.startsWith("ksp")) "jre" else "android"
+        project.dependencies.constraints.add(name, "com.google.guava:guava:$guava-$variant") {
+            because("GHSA-xxph-c9ww-hj94")
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
